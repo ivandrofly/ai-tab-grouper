@@ -1,6 +1,6 @@
 # Privacy Policy for AI Tab Grouper
 
-Last updated: 2026-10-16
+Last updated: 2026-12-30
 
 AI Tab Grouper is a Chrome extension that sorts your open tabs into named tab groups. To decide which tabs belong together, it asks the Claude API, using an API key you provide. This policy explains exactly what that involves.
 
@@ -16,16 +16,18 @@ The extension never reads the contents of web pages. It does not use cookies, an
 
 ## When data leaves your device
 
-Data is sent only when you click **Group tabs** (or **Test key** on the Settings page), and only to the Claude API at `api.anthropic.com`:
+Data is sent only when you click **Group tabs** or use the Settings page, and only to the Claude API at `api.anthropic.com`:
 
 - **Group tabs** sends the tab titles, shortened URLs and existing group details described above, together with your API key.
 - **Test key** sends only your API key and the selected model name. No tab data is sent.
+- **The list of available models** is requested when you open the Settings page with a key saved, change the key, or click **Test key**. It is also requested when you click **Group tabs** with a "Latest" model selected, if the saved list is more than a day old. Only your API key is sent.
 
 Nothing is sent in the background, on a timer, or when you browse. No data is sent to the developer of this extension or to any other server.
 
 ## How data is stored
 
 - Your API key and settings are stored in Chrome's local extension storage on this device. They are not synced to your Google account.
+- The list of available models is stored in the same place.
 - The undo information and the result of the last run are kept in Chrome's session storage and are cleared when the browser closes.
 
 ## Third-party services

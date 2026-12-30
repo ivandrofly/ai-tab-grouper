@@ -1,7 +1,8 @@
-import { loadSettings } from './lib/settings';
+import { loadSettings, loadModelCache, saveModelCache } from './lib/settings';
+import { BUILT_IN_MODELS, isLatest, isStale, resolveModel, type ModelEntry } from './lib/models';
 import { toItems, groupTabs } from './lib/tabs';
 import { validatePlan } from './lib/schema';
-import { suggestGroups, toUserFacing, testKey } from './lib/claude';
+import { listModels, suggestGroups, toUserFacing, testKey } from './lib/claude';
 import { applyPlan, ungroupMoves } from './lib/apply';
 import type { ExistingGroup } from './lib/prompt';
 import { RUN_KEY, UNDO_KEY, type Message, type Replies, type RunState, type UndoBatch } from './lib/messages';
@@ -11,6 +12,27 @@ import { RUN_KEY, UNDO_KEY, type Message, type Replies, type RunState, type Undo
 
 const UNDO_LIMIT = 10;
 const OWN_PREFIX = chrome.runtime.getURL('');
+
+// ---------- models ----------
+
+/** Fetches the models this key can use and remembers them. */
+async function refreshModels(apiKey: string): Promise<ModelEntry[]> {
+  const models = await listModels(apiKey);
+  if (models.length === 0) return (await loadModelCache())?.models ?? BUILT_IN_MODELS;
+  await saveModelCache(models);
+  return models;
+}
+
+/** The model to call for a saved choice, looking for a newer one at most once a day. */
+async function pickModel(apiKey: string, choice: string) {
+  const cache = await loadModelCache();
+  let models = cache?.models ?? BUILT_IN_MODELS;
+  if (isLatest(choice) && isStale(cache, Date.now())) {
+    // On failure use what is known; a bad key or connection is reported by the run itself.
+    models = await refreshModels(apiKey).catch(() => models);
+  }
+  return resolveModel(choice, models);
+}
 
 // ---------- grouping ----------
 
@@ -46,7 +68,7 @@ async function groupWindow(windowId: number): Promise<Replies['group']> {
     await setRun({ status: 'running', windowId, at: Date.now(), tabs: items.length });
     const plan = await suggestGroups({
       apiKey: settings.apiKey,
-      model: settings.model,
+      model: await pickModel(settings.apiKey, settings.model),
       items,
       groups,
       minGroupSize: settings.minGroupSize,
@@ -109,9 +131,13 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
   const handlers: Record<Message['type'], () => Promise<unknown>> = {
     group: () => groupWindow((msg as Extract<Message, { type: 'group' }>).windowId),
     undo: () => undoLast(),
+    refreshModels: async () => ({
+      models: await refreshModels((msg as Extract<Message, { type: 'refreshModels' }>).apiKey),
+    }),
     testKey: async () => {
       const { apiKey, model } = msg as Extract<Message, { type: 'testKey' }>;
-      return { name: await testKey(apiKey, model) };
+      const models = await refreshModels(apiKey);
+      return { name: await testKey(apiKey, resolveModel(model, models).id), models };
     },
   };
   const handler = handlers[msg?.type];

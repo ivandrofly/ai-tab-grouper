@@ -3,6 +3,9 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { PlanSchema, type Plan } from './schema';
 import { SYSTEM_PROMPT, buildPrompt, type ExistingGroup } from './prompt';
 import type { TabItem } from './tabs';
+import { toEntries, type ApiModel, type ModelEntry } from './models';
+
+const UNREADABLE = 'Claude returned an answer that could not be read. Try again.';
 
 /** An error whose message is fit to show in the popup as-is. */
 export class UserFacingError extends Error {}
@@ -12,15 +15,24 @@ function client(apiKey: string): Anthropic {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 120_000 });
 }
 
-/** Server-side refusal fallbacks are not available for Haiku. */
-function fallbackParams(model: string) {
-  if (model.startsWith('claude-haiku')) return {};
-  return { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+/** Lists the models this key can use for grouping, newest first. Free of charge. */
+export async function listModels(apiKey: string): Promise<ModelEntry[]> {
+  try {
+    const models: ApiModel[] = [];
+    // The list is a convenience, so give up quickly instead of holding up a run.
+    const page = client(apiKey).beta.models.list({ limit: 100, betas: [FALLBACK_BETA] }, { timeout: 10_000, maxRetries: 1 });
+    for await (const m of page) models.push(m);
+    return toEntries(models);
+  } catch (err) {
+    throw toUserFacing(err);
+  }
 }
 
 export async function suggestGroups(opts: {
   apiKey: string;
-  model: string;
+  model: Pick<ModelEntry, 'id' | 'fallbacks'>;
   items: TabItem[];
   groups: ExistingGroup[];
   minGroupSize: number;
@@ -28,23 +40,39 @@ export async function suggestGroups(opts: {
   const { apiKey, model, items, groups, minGroupSize } = opts;
   let res;
   try {
-    res = await client(apiKey).beta.messages.parse({
-      model,
+    // Not parse(): it throws on cut-off JSON before stop_reason can be checked.
+    res = await client(apiKey).beta.messages.create({
+      model: model.id,
       max_tokens: 16000,
       // Sorting tabs is easy for the model; low effort keeps runs fast and cheap.
       output_config: { effort: 'low', format: betaZodOutputFormat(PlanSchema) },
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: buildPrompt(items, groups, minGroupSize) }],
-      ...fallbackParams(model),
+      ...(model.fallbacks ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
     });
   } catch (err) {
     throw toUserFacing(err);
   }
+  return readPlan(res);
+}
 
-  if (res.stop_reason === 'refusal') throw new UserFacingError('Claude declined to group these tabs.');
-  if (res.stop_reason === 'max_tokens') throw new UserFacingError('Too many tabs for one run. Close a few and try again.');
-  if (!res.parsed_output) throw new UserFacingError('Claude returned an answer that could not be read. Try again.');
-  return res.parsed_output;
+/** Checks why the model stopped, then reads its answer. */
+export function readPlan(res: { stop_reason: string | null; content: { type: string; text?: string }[] }): Plan {
+  switch (res.stop_reason) {
+    case 'refusal':
+      throw new UserFacingError('Claude declined to group these tabs.');
+    case 'max_tokens':
+    case 'model_context_window_exceeded':
+      throw new UserFacingError('Too many tabs for one run. Close a few and try again.');
+    case 'schema_enforcement_failed':
+      throw new UserFacingError(UNREADABLE);
+  }
+  const text = res.content.findLast((block) => block.type === 'text')?.text;
+  try {
+    return PlanSchema.parse(JSON.parse(text ?? ''));
+  } catch {
+    throw new UserFacingError(UNREADABLE);
+  }
 }
 
 /** Checks the key and that it can use the chosen model, without spending tokens. */

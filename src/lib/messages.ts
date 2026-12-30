@@ -1,5 +1,7 @@
 // Shared between the service worker and the extension pages.
 
+import type { ModelEntry } from './models';
+
 export const UNDO_KEY = 'undoStack';
 export const RUN_KEY = 'run';
 
@@ -16,12 +18,14 @@ export type RunState =
 export type Message =
   | { type: 'group'; windowId: number }
   | { type: 'undo' }
+  | { type: 'refreshModels'; apiKey: string }
   | { type: 'testKey'; apiKey: string; model: string };
 
 export interface Replies {
   group: { message: string; moved: number };
   undo: { ungrouped: number; total: number };
-  testKey: { name: string };
+  refreshModels: { models: ModelEntry[] };
+  testKey: { name: string; models: ModelEntry[] };
 }
 
 /** Sends a message to the service worker and rethrows any error it reports. */

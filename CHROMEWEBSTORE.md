@@ -24,7 +24,7 @@ FEATURES
 • Undo: ungroups the tabs from the last run, from the popup or with Ctrl+Z.
 • Popup overview of every group in the window. Click a tab title to switch to it.
 • Keyboard shortcut Alt+Shift+G opens the popup (change it at chrome://extensions/shortcuts).
-• Settings: choose the Claude model, the smallest size for a new group, whether to collapse new groups, and whether to remove ?query strings from addresses before they are sent.
+• Settings: choose the Claude model (or always use the latest one), the smallest size for a new group, whether to collapse new groups, and whether to remove ?query strings from addresses before they are sent.
 
 HOW TO USE
 1. Create a Claude API key at console.anthropic.com.
@@ -36,7 +36,7 @@ WHAT YOU NEED
 A Claude API key from Anthropic. Each grouping run is billed to that key by Anthropic, usually a fraction of a cent to a few cents depending on the model and number of tabs.
 
 PRIVACY
-Data leaves your browser only when you press Group tabs, and only goes to the Claude API (api.anthropic.com). It includes the titles and addresses of the ungrouped tabs in that window, and the names of its existing groups with the titles and addresses of up to 8 tabs in each. The #fragment of each address is always removed, and the ?query is removed by default. Page contents are never read. Your API key is stored only on this device and is not synced. The developer receives no data, and there are no analytics.
+Tab data leaves your browser only when you press Group tabs, and only goes to the Claude API (api.anthropic.com). It includes the titles and addresses of the ungrouped tabs in that window, and the names of its existing groups with the titles and addresses of up to 8 tabs in each. The #fragment of each address is always removed, and the ?query is removed by default. Page contents are never read. The Settings page, and Group tabs at most once a day, also use your API key to fetch the list of available models, without any tab data. Your API key is stored only on this device and is not synced. The developer receives no data, and there are no analytics.
 
 PERMISSIONS
 • Read your browsing history: used to read the titles and addresses of open tabs so they can be grouped. Nothing is read until you press Group tabs.
@@ -84,7 +84,7 @@ Paste each row into the matching field on the dashboard's **Privacy** tab.
 | `tabGroups` | permissions | Creates the new tab groups, sets their titles and colors, adds tabs to existing groups, and ungroups them again when the user presses Undo. Grouping tabs is the extension's only purpose. |
 | `storage` | permissions | Stores the user's settings and their Claude API key locally on the device (never synced), and keeps a short undo list of the last runs in session storage, which is cleared when the browser closes. |
 | `favicon` | permissions | Shows each tab's site icon next to its title in the popup's list of groups, using Chrome's local favicon cache instead of fetching icons from websites. |
-| `https://api.anthropic.com/*` | host_permissions | The only server the extension talks to. When the user clicks "Group tabs", the tab titles and URLs are sent to the Claude API at this address with the user's own API key, and the answer says which tabs to group. The "Test key" button on the Settings page also calls it to check that the key works. |
+| `https://api.anthropic.com/*` | host_permissions | The only server the extension talks to. When the user clicks "Group tabs", the tab titles and URLs are sent to the Claude API at this address with the user's own API key, and the answer says which tabs to group. The "Test key" button on the Settings page also calls it to check that the key works. The list of available models is fetched from it, with the API key only, when the Settings page is used and at most once a day when grouping. |
 
 **Remote code:** No, I am not using remote code. All JavaScript is bundled in the package. The extension only sends and receives JSON from api.anthropic.com.
 
@@ -92,7 +92,7 @@ Paste each row into the matching field on the dashboard's **Privacy** tab.
 
 ### Data Collection
 
-**Does the extension collect user data?** Yes. Data is sent off the device only when the user clicks "Group tabs" (or "Test key"), and only to the Claude API.
+**Does the extension collect user data?** Yes. Tab data is sent off the device only when the user clicks "Group tabs". The API key alone is also sent when the user opens Settings, changes the key or clicks "Test key", to check the key and fetch the list of available models. Everything goes only to the Claude API.
 
 | Data Type | Collected? | Transmitted Off-Device? | Purpose | Shared with Third Parties? |
 |-----------|-----------|------------------------|---------|---------------------------|
@@ -155,6 +155,7 @@ The zip must have `manifest.json` at its root, which zipping the contents of `di
 |---------|------|---------|--------|
 | 0.1.0 | 2026-10-11 | First release | Draft |
 | 0.2.0 | 2026-10-16 | Tabs join a matching existing group before a new one is created; existing groups' tab titles and URLs are now sent to Claude | Draft |
+| 0.3.0 | 2026-12-30 | The model list comes from the Claude API, with "Latest" choices that follow new releases; the API key is now also sent to Anthropic to fetch that list | Draft |
 
 ## Review Notes
 

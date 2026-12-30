@@ -28,7 +28,7 @@ Open the popup by clicking the icon or with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd
 
 | Setting | Default | |
 | --- | --- | --- |
-| Model | Claude Opus 5.5 | Sonnet 5.5 and Haiku 5.5 cost less per run. |
+| Model | Latest Opus | "Latest" choices move to the newest Opus, Sonnet, Haiku or Fable by themselves, at that model's price. Pick a specific version to stay on it. Sonnet and Haiku cost less per run, Fable costs more. |
 | Smallest new group | 2 | A single tab can still join an existing group. |
 | Remove `?query` strings | on | Drops query strings, which are often tracking noise or personal data, before URLs are sent. |
 | Collapse new groups | off | |
@@ -39,6 +39,8 @@ When you click **Group tabs**, the extension sends this to the Claude API at `ap
 
 - the title and URL of each ungrouped tab in that window (the `#fragment` is always removed, and the `?query` by default);
 - the names and colors of the window's existing groups, plus the titles and URLs of up to 8 tabs in each, so Claude can add new tabs to the group they fit (URLs shortened the same way).
+
+The list of available models is fetched from the same API with your key (no tab data) when you open Settings, change or test the key, and at most once a day when you group tabs with a "Latest" model.
 
 Page contents are never read. Nothing is sent at any other time. The API key is stored in `chrome.storage.local` on this device and is not synced.
 
@@ -66,6 +68,7 @@ src/shared.css           theme tokens and buttons shared by both pages
 src/lib/tabs.ts          pure: picks the tabs to send and shortens their URLs
 src/lib/prompt.ts        pure: system prompt and request text
 src/lib/schema.ts        pure: answer schema (zod) and validatePlan()
+src/lib/models.ts        pure: filters the model list and resolves "Latest" choices
 src/lib/claude.ts        Claude API call (Anthropic SDK, structured output)
 src/lib/apply.ts         chrome.tabs.group / tabGroups.update, ungroup for undo
 src/lib/settings.ts      settings in chrome.storage.local

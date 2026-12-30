@@ -1,4 +1,5 @@
-import { MODELS, DEFAULTS, loadSettings, saveSettings, type Settings } from '../lib/settings';
+import { DEFAULTS, loadModelCache, loadSettings, saveSettings, type Settings } from '../lib/settings';
+import { BUILT_IN_MODELS, LATEST_LINES, latestChoice, newestOf, type ModelEntry } from '../lib/models';
 import { send } from '../lib/messages';
 
 const SAVED_MS = 2000;
@@ -11,19 +12,54 @@ const els = {
   test: $<HTMLButtonElement>('#test'),
   testResult: $('#test-result'),
   model: $<HTMLSelectElement>('#model'),
+  modelStatus: $('#model-status'),
   minGroupSize: $<HTMLInputElement>('#minGroupSize'),
   stripQuery: $<HTMLInputElement>('#stripQuery'),
   collapseNew: $<HTMLInputElement>('#collapseNew'),
   saved: $('#saved'),
 };
 
-for (const m of MODELS) els.model.append(new Option(m.label, m.id));
+function optgroup(label: string, options: HTMLOptionElement[]): HTMLOptGroupElement {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  group.append(...options);
+  return group;
+}
+
+function showModels(models: ModelEntry[], selected = els.model.value) {
+  const latest = LATEST_LINES.flatMap((line) => {
+    const m = newestOf(line, models);
+    const title = line[0]!.toUpperCase() + line.slice(1);
+    return m ? [new Option(`Latest ${title} (${m.name})`, latestChoice(line))] : [];
+  });
+  els.model.replaceChildren(
+    optgroup('Latest (updates automatically)', latest),
+    optgroup('Specific version', models.map((m) => new Option(m.name, m.id))),
+  );
+  selectModel(selected);
+}
+
+function selectModel(choice: string) {
+  // Keep a choice that is no longer listed selectable.
+  if (![...els.model.options].some((o) => o.value === choice)) els.model.append(new Option(choice, choice));
+  els.model.value = choice;
+}
+
+async function refreshModels() {
+  const apiKey = els.apiKey.value.trim();
+  if (!apiKey) return;
+  try {
+    const { models } = await send({ type: 'refreshModels', apiKey });
+    showModels(models);
+    els.modelStatus.textContent = '';
+  } catch {
+    els.modelStatus.textContent = 'Could not refresh the model list, so it may be out of date.';
+  }
+}
 
 function fill(s: Settings) {
   els.apiKey.value = s.apiKey;
-  // Keep a model id saved by an older version selectable.
-  if (![...els.model.options].some((o) => o.value === s.model)) els.model.append(new Option(s.model, s.model));
-  els.model.value = s.model;
+  selectModel(s.model);
   els.minGroupSize.value = String(s.minGroupSize);
   els.stripQuery.checked = s.stripQuery;
   els.collapseNew.checked = s.collapseNew;
@@ -57,7 +93,9 @@ async function testKey() {
   els.test.disabled = true;
   showResult('Checking…', null);
   try {
-    const { name } = await send({ type: 'testKey', apiKey, model });
+    const { name, models } = await send({ type: 'testKey', apiKey, model });
+    showModels(models);
+    els.modelStatus.textContent = '';
     showResult(`Key works with ${name}.`, true);
   } catch (err) {
     showResult((err as Error).message, false);
@@ -72,7 +110,10 @@ function showResult(text: string, ok: boolean | null) {
   els.testResult.classList.toggle('error', ok === false);
 }
 
-els.form.addEventListener('change', save);
+els.form.addEventListener('change', async (e) => {
+  await save();
+  if (e.target === els.apiKey) await refreshModels();
+});
 els.form.addEventListener('submit', (e) => {
   e.preventDefault();
   save();
@@ -84,4 +125,10 @@ els.reveal.addEventListener('click', () => {
   els.reveal.textContent = hidden ? 'Hide' : 'Show';
 });
 
-loadSettings().then(fill);
+async function init() {
+  const [settings, cache] = await Promise.all([loadSettings(), loadModelCache()]);
+  showModels(cache?.models ?? BUILT_IN_MODELS, settings.model);
+  fill(settings);
+  await refreshModels();
+}
+init();

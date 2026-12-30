@@ -31,7 +31,8 @@
         <label class="field">
           <span class="label">Model</span>
           <select id="model" name="model"></select>
-          <span class="hint">Opus gives the best groups. Sonnet and Haiku are cheaper per run.</span>
+          <span class="hint">Opus suits most windows. Sonnet and Haiku cost less per run, Fable costs more. A "Latest" choice moves to new versions by itself, at their price.</span>
+          <span id="model-status" class="hint" role="status"></span>
         </label>
       </section>
 
@@ -60,7 +61,7 @@
 
     <section class="card privacy">
       <h2>Privacy</h2>
-      <p>When you click <strong>Group tabs</strong>, the titles and URLs of the ungrouped tabs in that window, plus the names of its existing groups, are sent to the Claude API (<code>api.anthropic.com</code>) with your API key. Page contents are never read or sent. Nothing is sent at any other time.</p>
+      <p>When you click <strong>Group tabs</strong>, the titles and URLs of the ungrouped tabs in that window, plus the names of its existing groups, are sent to the Claude API (<code>api.anthropic.com</code>) with your API key. Page contents are never read or sent. The list of available models is fetched with your API key when you open this page, change or test the key, and at most once a day when you group tabs; no tab data is sent for that. Nothing is sent at any other time.</p>
     </section>
   </main>
 
